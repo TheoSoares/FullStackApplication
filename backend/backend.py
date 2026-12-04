@@ -1,10 +1,18 @@
 import database
 from flask import Flask, request, jsonify, wrappers
+from flask_cors import CORS
 from psycopg2.extensions import connection
 from psycopg2.extras import RealDictCursor
 from werkzeug.exceptions import HTTPException
+import os
 
 app = Flask(__name__)
+
+origins = [
+    os.getenv("FRONTEND_URL").rstrip("/"),
+]
+
+CORS(app, origins=[o for o in origins if o])
 
 LIMITE_PADRAO = 20
 LIMITE_MAXIMO = 100
