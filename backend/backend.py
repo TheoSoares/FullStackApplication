@@ -89,7 +89,7 @@ def search() -> wrappers.Response:
             total = cur.fetchone()["total"]
 
             cur.execute(
-                "SELECT * FROM servidores" + where + " ORDER BY nome, situacao, LIMIT %s OFFSET %s",
+                "SELECT * FROM servidores" + where + " ORDER BY nome, situacao LIMIT %s OFFSET %s",
                 params + [limit, init],
             )
             data = cur.fetchall() #name, role, org, uf, sit, sal
