@@ -7,6 +7,7 @@
  */
 
 import { REGISTROS_MOCK } from './mock.js'
+import { removerAcentos, resolverOrgao } from '../utils/orgaos.js'
 
 /* Enquanto o back-end nao estiver de pe, VITE_USAR_MOCK=true responde local. */
 const USAR_MOCK = import.meta.env.VITE_USAR_MOCK === 'true'
@@ -127,16 +128,42 @@ export function validarFiltros(filtros) {
  * Requisicao
  * ----------------------------------------------------------------------- */
 
+/*
+ * Monta o padrao da busca por similaridade a partir do que foi digitado.
+ *
+ * "joão  silva" vira "%JOAO%SILVA%": cada espaco vira um curinga, entao os
+ * nomes do meio nao atrapalham, e acento/maiuscula deixam de importar (a
+ * base do governo e toda em maiusculas e sem acento). Quem ja usa % no
+ * padrao continua no controle: sem % o padrao ganha curinga nas pontas.
+ */
+export function prepararPadraoSimilar(texto) {
+  const limpo = removerAcentos(texto).trim().replace(/\s+/g, '%').replace(/%{2,}/g, '%')
+  if (!limpo || String(texto).includes('%')) return limpo
+  return `%${limpo}%`
+}
+
+/* Deixa cada filtro no formato que o banco usa antes de enviar. */
+function prepararFiltros(filtros) {
+  const preparados = {}
+  for (const campo of ['nome', 'similar', 'cargo', 'uf', 'orgao']) {
+    const valor = filtros[campo]
+    if (!valor || String(valor).trim() === '') continue
+
+    if (campo === 'similar') preparados.similar = prepararPadraoSimilar(valor)
+    /* Sigla conhecida (UFPEL) vira o nome completo do orgao. */
+    else if (campo === 'orgao') preparados.orgao = resolverOrgao(valor)
+    else preparados[campo] = removerAcentos(valor).trim()
+  }
+  return preparados
+}
+
 function montarQuery(filtros, pagina, limite) {
   const parametros = new URLSearchParams()
 
   /* URLSearchParams ja faz o percent-encoding dos valores, o que neutraliza
      tentativas de injetar comandos via query string. */
-  for (const campo of ['nome', 'similar', 'cargo', 'uf', 'orgao']) {
-    const valor = filtros[campo]
-    if (valor && String(valor).trim() !== '') {
-      parametros.set(campo, String(valor).trim())
-    }
+  for (const [campo, valor] of Object.entries(prepararFiltros(filtros))) {
+    parametros.set(campo, valor)
   }
 
   parametros.set('page', String(pagina))
@@ -276,10 +303,13 @@ function padraoSimilaridadeParaRegex(padrao) {
   return new RegExp(`^${escapado}$`, 'i')
 }
 
-async function buscarNoMock(filtros, pagina, limite) {
+async function buscarNoMock(filtrosDigitados, pagina, limite) {
   /* Atraso artificial para que os estados de carregamento sejam visiveis
      durante o desenvolvimento. */
   await new Promise((resolver) => setTimeout(resolver, 350))
+
+  /* Mesmo tratamento que a API real recebe (sem acento, sigla resolvida). */
+  const filtros = prepararFiltros(filtrosDigitados)
 
   let resultado = REGISTROS_MOCK
 
