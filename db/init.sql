@@ -8,7 +8,6 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 -- Tabela: servidores_ativos (dataset CARREIRA-012017.csv)
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS servidores_ativos (
-    id                  SERIAL PRIMARY KEY,
     nome                VARCHAR(255) NOT NULL,
     cpf                 VARCHAR(11),
     codigo_carreira     VARCHAR(20),
@@ -31,7 +30,6 @@ CREATE INDEX IF NOT EXISTS idx_ativos_nome_trgm
 
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS aposentados (
-    id                      SERIAL PRIMARY KEY,
     nome                    VARCHAR(255) NOT NULL,
     cpf                     VARCHAR(11),
     matricula               VARCHAR(20),
@@ -68,7 +66,6 @@ CREATE INDEX IF NOT EXISTS idx_aposentados_nome_trgm
 -- ------------------------------------------------------------
 CREATE OR REPLACE VIEW servidores AS
     SELECT
-        id,
         nome,
         descricao_cargo AS cargo,
         orgao_atuacao    AS orgao,
@@ -78,7 +75,6 @@ CREATE OR REPLACE VIEW servidores AS
     FROM servidores_ativos
     UNION ALL
     SELECT
-        id,
         nome,
         cargo,
         orgao,
