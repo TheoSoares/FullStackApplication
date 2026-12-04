@@ -26,7 +26,7 @@ def tabela_vazia(conn, tabela: str) -> bool:
 
 
 def main():
-    conn = psycopg2.connect(**importar_aposentados.DB_CONFIG)
+    conn = psycopg2.connect(os.getenv("DATABASE_URL"))
     try:
         for tabela, arquivo, carregar in CARGAS:
             if not os.path.exists(arquivo):

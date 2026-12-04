@@ -1,2 +1,5 @@
-CARREIRA-012017.TXT
-.backvenv/
+.env
+.venv/
+db/APOSENTADOS_052026_FULL.csv
+db/CARREIRA_052026.txt
+__pycache__/

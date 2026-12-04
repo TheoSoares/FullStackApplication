@@ -21,19 +21,10 @@ import os
 import pandas as pd
 import psycopg2
 from psycopg2.extras import execute_values
+from dotenv import load_dotenv
+load_dotenv()
 
-# --------------------------------------------------------------
-# Configuração — ajuste aqui se seu usuário/senha forem diferentes
-# --------------------------------------------------------------
-DB_CONFIG = {
-    "host": os.getenv("DB_HOST", "localhost"),
-    "port": os.getenv("DB_PORT", "5432"),
-    "dbname": os.getenv("DB_NAME", "servidores_db"),
-    "user": os.getenv("DB_USER", "postgres"),
-    "password": os.getenv("DB_PASS", "estudo123"),
-}
-
-CARREIRA_CSV = os.getenv("CARREIRA_CSV", "../db/CARREIRA-012017.csv")
+CARREIRA_CSV = os.getenv("CARREIRA_CSV", "../db/CARREIRA_052026.csv")
 
 # Coloque um número pequeno (ex: 100) pra testar rápido primeiro.
 # Deixe None pra importar o arquivo inteiro.
@@ -95,6 +86,10 @@ def parse_valor_brl(series: pd.Series):
             return None
     return series.map(_parse)
 
+def fix_line(fields):
+    if len(fields) > 18:
+        return fields[:13] + [";".join(fields[13:-4])] + fields[-4:]
+    return None 
 
 # --------------------------------------------------------------
 # Carga
@@ -112,9 +107,11 @@ def carregar_ativos(conn):
         encoding="latin1",   # o mesmo "28591 / ISO" que você usou no Power BI
         dtype=str,
         chunksize=CHUNKSIZE,
+        engine="python",
         quoting=csv.QUOTE_NONE,  # ignora aspas por completo - o arquivo não usa
                                  # aspas de verdade, e um '"' acidental (corrupção
                                  # de encoding) estava bagunçando linhas inteiras
+        on_bad_lines=fix_line,
     )
 
     with conn.cursor() as cur:
@@ -208,7 +205,7 @@ def carregar_ativos(conn):
 
 
 def main():
-    conn = psycopg2.connect(**DB_CONFIG)
+    conn = psycopg2.connect(os.getenv("DATABASE_URL"))
     try:
         carregar_ativos(conn)
     finally:

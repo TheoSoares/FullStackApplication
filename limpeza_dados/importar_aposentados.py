@@ -15,15 +15,11 @@ from datetime import datetime
 import pandas as pd
 import psycopg2
 from psycopg2.extras import execute_values
+from dotenv import load_dotenv
 
-DB_CONFIG = {
-    "host": os.getenv("DB_HOST", "localhost"),
-    "port": os.getenv("DB_PORT", "5432"),
-    "dbname": os.getenv("DB_NAME", "servidores_db"),
-    "user": os.getenv("DB_USER", "postgres"),
-    "password": os.getenv("DB_PASS", "estudo123"),
-}
-APOSENTADOS_CSV = os.getenv("APOSENTADOS_CSV", "../db/APOSENTADOS_082026.csv")
+load_dotenv()
+
+APOSENTADOS_CSV = os.getenv("APOSENTADOS_CSV", "../db/APOSENTADOS_052026_FULL.csv")
 LIMITE_LINHAS_TESTE = None  # None = importa tudo
 CHUNKSIZE = 50_000
 
@@ -48,6 +44,10 @@ LIMITE_TAMANHO = {
     "fundamentacao_legal": 255, "observacao": 255, "motivo_admissao": 255,
 }
 
+def fix_line(fields):
+    if len(fields) > 18:
+        return fields[:13] + [";".join(fields[13:-4])] + fields[-4:]
+    return None
 
 def strip_str(series: pd.Series) -> pd.Series:
     return series.astype(str).str.strip().replace({"": None, "nan": None})
@@ -92,7 +92,9 @@ def carregar_aposentados(conn):
         header=None,  # arquivo não tem cabeçalho
         dtype=str,
         chunksize=CHUNKSIZE,
+        engine="python",
         quoting=csv.QUOTE_NONE,
+        on_bad_lines=fix_line,
     )
 
     with conn.cursor() as cur:
@@ -178,7 +180,7 @@ def carregar_aposentados(conn):
 
 
 def main():
-    conn = psycopg2.connect(**DB_CONFIG)
+    conn = psycopg2.connect(os.getenv("DATABASE_URL"))
     try:
         carregar_aposentados(conn)
     finally:
