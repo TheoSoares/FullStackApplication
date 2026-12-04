@@ -173,3 +173,11 @@
   }
 }
 
+
+/* Mostra o que vai ser buscado de fato (padrao montado, orgao da sigla). */
+.campo__previa {
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-medio);
+  color: var(--cor-primaria-700);
+  overflow-wrap: anywhere;
+}

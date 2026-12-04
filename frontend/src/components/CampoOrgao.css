@@ -1,0 +1,59 @@
+/*
+ * Lista de sugestoes do campo de orgao.
+ * Fica por cima do resto do formulario, logo abaixo do input.
+ */
+
+.campo-orgao {
+  position: relative;
+}
+
+.campo-orgao__lista {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + var(--espaco-1));
+  left: 0;
+  right: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--espaco-1);
+  list-style: none;
+  background-color: var(--fundo-superficie);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-md);
+  box-shadow: var(--sombra-lg);
+}
+
+.campo-orgao__opcao {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-3);
+  padding: var(--espaco-2) var(--espaco-3);
+  border-radius: var(--raio-sm);
+  cursor: pointer;
+}
+
+.campo-orgao__opcao[aria-selected='true'] {
+  background-color: var(--cor-primaria-100);
+}
+
+.campo-orgao__sigla {
+  flex-shrink: 0;
+  min-width: 5.5rem;
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-sm);
+  font-weight: var(--peso-forte);
+  color: var(--cor-primaria-700);
+}
+
+.campo-orgao__nome {
+  font-size: var(--texto-sm);
+  color: var(--texto-padrao);
+}
+
+@media (max-width: 600px) {
+  .campo-orgao__opcao {
+    flex-direction: column;
+    gap: 0;
+  }
+}

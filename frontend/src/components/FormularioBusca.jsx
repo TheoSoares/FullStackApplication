@@ -9,7 +9,9 @@
  */
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import { LIMITE_MAXIMO, UFS_VALIDAS, validarFiltros } from '../api/client.js'
+import { LIMITE_MAXIMO, UFS_VALIDAS, validarFiltros, prepararPadraoSimilar } from '../api/client.js'
+import { orgaosDaSigla } from '../utils/orgaos.js'
+import CampoOrgao from './CampoOrgao.jsx'
 import './FormularioBusca.css'
 
 const MODOS = [
@@ -18,6 +20,7 @@ const MODOS = [
   { id: 'cargo', rotulo: 'Cargo', campos: ['cargo'] },
   { id: 'uf', rotulo: 'Estado (UF)', campos: ['uf'] },
   { id: 'orgao', rotulo: 'Órgão', campos: ['orgao'] },
+  { id: 'sigla', rotulo: 'Sigla do órgão', campos: ['sigla'] },
   {
     id: 'combinada',
     rotulo: 'Busca combinada',
@@ -31,14 +34,59 @@ const VALORES_INICIAIS = {
   limite: String(LIMITE_MAXIMO),
   cargo: '',
   uf: '',
-  orgao: ''
+  orgao: '',
+  sigla: '',
+  /* Orgao escolhido na lista de sugestoes da sigla. Necessario quando a
+     sigla e de mais de um orgao (ex.: CEFET) e o usuario escolheu qual. */
+  siglaOrgao: ''
 }
 
 /* Texto de ajuda exibido abaixo de cada campo. */
 const DICAS = {
-  similar: 'Use % como curinga. Ex.: %JOAO%SILVA%, MARIA SOUZA% ou ANA%COSTA',
+  similar: 'Digite partes do nome, na ordem. Ex.: joao silva acha JOAO PEDRO DA SILVA. Acentos e maiúsculas não importam; % também funciona como curinga.',
   limite: `Quantidade máxima de nomes retornados (1 a ${LIMITE_MAXIMO}).`,
+  orgao: 'Digite parte do nome ou a sigla e escolha na lista. Ex.: UFPEL, FURG, INSS',
+  sigla: 'Ex.: UFPEL, UFRGS, IFSUL, CEFET-MG, INSS',
   combinada: 'Preencha dois ou mais campos para refinar a busca.'
+}
+
+/*
+ * Texto que aparece embaixo do campo enquanto o usuario digita, mostrando
+ * o que de fato vai ser buscado. Devolve null quando nao ha nada a dizer.
+ */
+function previaDoCampo(campo, valores) {
+  if (campo === 'similar') {
+    const padrao = prepararPadraoSimilar(valores.similar)
+    return padrao.replace(/%/g, '').length >= 2 ? `Será buscado: ${padrao}` : null
+  }
+
+  if (campo === 'orgao') {
+    const achados = orgaosDaSigla(valores.orgao)
+    return achados.length === 1 ? `Sigla ${achados[0].sigla}: ${achados[0].orgao}` : null
+  }
+
+  if (campo === 'sigla') {
+    if (valores.siglaOrgao) return `Órgão: ${valores.siglaOrgao}`
+    const achados = orgaosDaSigla(valores.sigla)
+    if (achados.length === 1) return `Órgão: ${achados[0].orgao}`
+    if (achados.length > 1) return 'Essa sigla é usada por mais de um órgão. Escolha na lista.'
+  }
+
+  return null
+}
+
+/* Converte a sigla digitada no orgao que vai para a busca. */
+function validarSigla(valores) {
+  const texto = valores.sigla.trim()
+  if (!texto) return { erro: 'Informe a sigla do órgão.' }
+  if (valores.siglaOrgao) return { orgao: valores.siglaOrgao }
+
+  const achados = orgaosDaSigla(texto)
+  if (achados.length === 1) return { orgao: achados[0].orgao }
+  if (achados.length > 1) {
+    return { erro: 'Essa sigla é usada por mais de um órgão. Escolha um na lista de sugestões.' }
+  }
+  return { erro: 'Sigla não encontrada. Tente parte do nome na aba Órgão.' }
 }
 
 export default function FormularioBusca({ aoBuscar, carregando = false }) {
@@ -84,12 +132,27 @@ export default function FormularioBusca({ aoBuscar, carregando = false }) {
 
   function atualizarCampo(evento) {
     const { name, value } = evento.target
-    setValores((anteriores) => ({ ...anteriores, [name]: value }))
+    setValores((anteriores) => ({
+      ...anteriores,
+      [name]: value,
+      /* Mexeu na sigla: a escolha anterior da lista deixa de valer. */
+      ...(name === 'sigla' && { siglaOrgao: '' })
+    }))
 
     /* Apaga o erro do campo assim que o usuario comeca a corrigir. */
     if (erros[name] || erros.geral) {
       setErros((anteriores) => ({ ...anteriores, [name]: undefined, geral: undefined }))
     }
+  }
+
+  /* Escolha feita na lista de sugestoes do campo de orgao ou de sigla. */
+  function escolherOrgao(campo, item) {
+    setValores((anteriores) =>
+      campo === 'sigla'
+        ? { ...anteriores, sigla: item.sigla, siglaOrgao: item.orgao }
+        : { ...anteriores, orgao: item.orgao }
+    )
+    setErros((anteriores) => ({ ...anteriores, [campo]: undefined, geral: undefined }))
   }
 
   function limpar() {
@@ -104,7 +167,18 @@ export default function FormularioBusca({ aoBuscar, carregando = false }) {
        outra aba nao deve filtrar o resultado sem o usuario perceber. */
     const filtros = {}
     for (const campo of camposVisiveis) {
-      filtros[campo] = valores[campo]
+      if (campo !== 'sigla') filtros[campo] = valores[campo]
+    }
+
+    /* A API nao conhece siglas: a aba Sigla vira um filtro de orgao com o
+       nome completo, do jeito que esta gravado no banco. */
+    if (modo === 'sigla') {
+      const { orgao, erro } = validarSigla(valores)
+      if (erro) {
+        setErros({ sigla: erro })
+        return
+      }
+      filtros.orgao = orgao
     }
 
     const encontrados = validarFiltros(filtros)
@@ -121,6 +195,8 @@ export default function FormularioBusca({ aoBuscar, carregando = false }) {
     const idErro = `${id}-erro`
     const idDica = `${id}-dica`
     const erro = erros[campo]
+    const previa = previaDoCampo(campo, valores)
+    const idPrevia = `${id}-previa`
 
     const atributosComuns = {
       id,
@@ -129,7 +205,7 @@ export default function FormularioBusca({ aoBuscar, carregando = false }) {
       onChange: atualizarCampo,
       disabled: carregando,
       'aria-invalid': Boolean(erro),
-      'aria-describedby': [erro && idErro, DICAS[campo] && idDica]
+      'aria-describedby': [erro && idErro, previa && idPrevia, DICAS[campo] && idDica]
         .filter(Boolean)
         .join(' ') || undefined
     }
@@ -178,7 +254,21 @@ export default function FormularioBusca({ aoBuscar, carregando = false }) {
       case 'orgao':
         rotulo = 'Instituição / órgão'
         controle = (
-          <input {...atributosComuns} type="text" placeholder="Ex.: UNIVERSIDADE FEDERAL" autoComplete="off" />
+          <CampoOrgao
+            {...atributosComuns}
+            placeholder="Ex.: UNIVERSIDADE FEDERAL ou UFPEL"
+            aoEscolher={(item) => escolherOrgao('orgao', item)}
+          />
+        )
+        break
+      case 'sigla':
+        rotulo = 'Sigla do órgão'
+        controle = (
+          <CampoOrgao
+            {...atributosComuns}
+            placeholder="Ex.: UFPEL"
+            aoEscolher={(item) => escolherOrgao('sigla', item)}
+          />
         )
         break
       default:
@@ -189,6 +279,11 @@ export default function FormularioBusca({ aoBuscar, carregando = false }) {
       <div key={campo} className={`campo campo--${campo}`}>
         <label htmlFor={id}>{rotulo}</label>
         {controle}
+        {previa && (
+          <small id={idPrevia} className="campo__previa" aria-live="polite">
+            {previa}
+          </small>
+        )}
         {DICAS[campo] && (
           <small id={idDica} className="campo__dica">
             {DICAS[campo]}
