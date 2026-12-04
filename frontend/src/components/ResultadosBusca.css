@@ -278,3 +278,16 @@
   }
 }
 
+
+/* Sigla do orgao antes do nome completo (UFPEL, INSS...). */
+.sigla-orgao {
+  display: inline-block;
+  margin-right: var(--espaco-2);
+  padding: 0 var(--espaco-1);
+  font-size: var(--texto-xs);
+  font-weight: var(--peso-forte);
+  text-decoration: none;
+  color: var(--cor-primaria-700);
+  background-color: var(--cor-primaria-100);
+  border-radius: var(--raio-sm);
+}

@@ -8,6 +8,7 @@
 import { useRef } from 'react'
 import AvisoErro from './AvisoErro.jsx'
 import Paginacao from './Paginacao.jsx'
+import { siglaDoOrgao } from '../utils/orgaos.js'
 import './ResultadosBusca.css'
 
 const formatadorMoeda = new Intl.NumberFormat('pt-BR', {
@@ -24,6 +25,18 @@ function formatarRemuneracao(valor) {
 /* A base de aposentados nao traz UF; explicar evita parecer dado faltando. */
 const UF_AUSENTE = 'A base de aposentados não informa a UF'
 
+/* Nome do orgao com a sigla do lado, quando ela e conhecida (ex.: UFPEL). */
+function NomeOrgao({ orgao }) {
+  if (!orgao) return '—'
+  const sigla = siglaDoOrgao(orgao)
+  return (
+    <>
+      {sigla && <abbr className="sigla-orgao" title={orgao}>{sigla}</abbr>}
+      {orgao}
+    </>
+  )
+}
+
 function SeloSituacao({ situacao }) {
   if (!situacao) return '—'
   const classe = situacao === 'APOSENTADO' ? 'selo--aposentado' : 'selo--ativo'
@@ -34,7 +47,7 @@ function SeloSituacao({ situacao }) {
 function FichaServidor({ servidor }) {
   const linhas = [
     ['Cargo', servidor.cargo],
-    ['Órgão', servidor.orgao],
+    ['Órgão', <NomeOrgao key="orgao" orgao={servidor.orgao} />],
     ['UF', servidor.uf ?? (servidor.situacao === 'APOSENTADO' ? 'Não informada' : null)],
     ['Remuneração', formatarRemuneracao(servidor.remuneracao)]
   ]
@@ -83,7 +96,7 @@ function TabelaServidores({ registros }) {
                   do celular, onde o cabecalho da tabela fica escondido. */}
               <td className="tabela__nome" data-rotulo="Nome">{servidor.nome}</td>
               <td data-rotulo="Cargo">{servidor.cargo}</td>
-              <td data-rotulo="Órgão">{servidor.orgao}</td>
+              <td data-rotulo="Órgão"><NomeOrgao orgao={servidor.orgao} /></td>
               <td data-rotulo="UF" title={servidor.uf ? undefined : UF_AUSENTE}>
                 {servidor.uf ?? '—'}
               </td>
